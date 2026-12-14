@@ -11,7 +11,7 @@ kotlinpoetVersion = "2.3.0"
 serializationJson = "1.11.0"
 binaryCompatValidator = "0.18.2"
 
-navHelper = "1.0.0"
+navHelper = "1.1.0"
 
 [libraries]
 activity-compose = { group = "androidx.activity", name = "activity-compose", version.ref = "activityCompose" }

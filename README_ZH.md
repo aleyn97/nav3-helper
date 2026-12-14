@@ -66,7 +66,7 @@ dependencies {
 ```kotlin
 dependencies {
     add("kspAndroid", "io.github.aleyn97:nav3-ksp-compiler:<version>")
-    add("kspIosX64", "io.github.aleyn97:nav3-ksp-compiler:<version>")
+    // navigation3 1.2+ 不再发布 iosX64 产物
     add("kspIosArm64", "io.github.aleyn97:nav3-ksp-compiler:<version>")
     add("kspIosSimulatorArm64", "io.github.aleyn97:nav3-ksp-compiler:<version>")
 }

@@ -85,7 +85,7 @@ mavenPublishing {
 
         developers {
             developer {
-                id = "aleyn"
+                id = "aleyn97"
                 name = "Aleyn Developer"
                 url = "https://github.com/aleyn97"
                 email = "pclckk@gmail.com"
@@ -95,9 +95,9 @@ mavenPublishing {
         }
 
         scm {
-            url = "https://github.com/aleyn97/nav-helper"
-            connection = "scm:git:git://github.com/aleyn97/nav-helper.git"
-            developerConnection = "scm:git:ssh://git@github.com/aleyn97/nav-helper.git"
+            url = "https://github.com/aleyn97/nav3-helper"
+            connection = "scm:git:git://github.com/aleyn97/nav3-helper.git"
+            developerConnection = "scm:git:ssh://git@github.com/aleyn97/nav3-helper.git"
         }
     }
     if (project.hasProperty("signing.keyId")) signAllPublications()

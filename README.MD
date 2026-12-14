@@ -64,7 +64,7 @@ If your project has platform-specific KSP tasks, also add the compiler to those 
 ```kotlin
 dependencies {
     add("kspAndroid", "io.github.aleyn97:nav3-ksp-compiler:<version>")
-    add("kspIosX64", "io.github.aleyn97:nav3-ksp-compiler:<version>")
+    // navigation3 1.2+ no longer publishes iosX64 artifacts.
     add("kspIosArm64", "io.github.aleyn97:nav3-ksp-compiler:<version>")
     add("kspIosSimulatorArm64", "io.github.aleyn97:nav3-ksp-compiler:<version>")
 }
