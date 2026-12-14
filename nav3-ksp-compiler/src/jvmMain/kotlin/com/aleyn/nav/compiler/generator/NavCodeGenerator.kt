@@ -38,7 +38,7 @@ import java.io.OutputStream
  */
 
 
-class NavCodeGenerator(
+internal class NavCodeGenerator(
     val codeGenerator: CodeGenerator,
     val logger: KSPLogger,
 ) {
@@ -208,7 +208,9 @@ class NavCodeGenerator(
         val fileSpec = fileSpecBuilder.build()
 
         val sources = ksFiles.distinct().toTypedArray()
-        codeGenerator.genKtFile(pkgName, className, sources = sources)
+        // A destination file only depends on the file that declares the screen, so it can be
+        // invalidated on its own instead of on every input change.
+        codeGenerator.genKtFile(pkgName, className, aggregating = false, sources = sources)
             .bufferedWriter()
             .use { fileSpec.writeTo(it) }
 
@@ -669,11 +671,12 @@ private fun KSType.isRouteCollectionType(): Boolean =
 internal fun CodeGenerator.genKtFile(
     packageName: String,
     fileName: String,
+    aggregating: Boolean = true,
     vararg sources: KSFile
 ): OutputStream {
     return try {
         createNewFile(
-            Dependencies(aggregating = true, sources = sources),
+            Dependencies(aggregating = aggregating, sources = sources),
             packageName,
             fileName,
         )

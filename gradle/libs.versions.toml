@@ -9,6 +9,7 @@ androidx-lifecycle = "2.10.0"
 composeMultiplatform = "1.10.3"
 kotlinpoetVersion = "2.3.0"
 serializationJson = "1.11.0"
+binaryCompatValidator = "0.18.2"
 
 navHelper = "1.0.0"
 
@@ -47,3 +48,4 @@ ksp = { id = "com.google.devtools.ksp", version.ref = "ksp" }
 kotlinxSerialization = { id = "org.jetbrains.kotlin.plugin.serialization", version.ref = "kotlin" }
 androidKotlinMultiplatformLibrary = { id = "com.android.kotlin.multiplatform.library", version.ref = "agp" }
 koin-compiler = { id = "io.insert-koin.compiler.plugin", version = "1.0.0-RC1" }
+binary-compatibility-validator = { id = "org.jetbrains.kotlinx.binary-compatibility-validator", version.ref = "binaryCompatValidator" }

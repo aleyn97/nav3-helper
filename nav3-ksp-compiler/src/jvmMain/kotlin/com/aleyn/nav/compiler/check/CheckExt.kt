@@ -8,7 +8,7 @@ import com.google.devtools.ksp.processing.Resolver
  */
 
 
-fun Resolver.checkClassGenerate(className: String): Boolean {
+internal fun Resolver.checkClassGenerate(className: String): Boolean {
     val declaration = this.getClassDeclarationByName(this.getKSNameFromString(className))
     return declaration != null
 }

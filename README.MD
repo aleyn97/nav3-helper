@@ -378,6 +378,8 @@ whose target page leaves the back stack are dropped, so an abandoned flow cannot
 
 - Registries are application-level global configuration.
 - Register them once during app startup with `NavCenter.setRegistries(...)`.
+- Use `loadNavRegistry(...)` or `NavCenter.addRegistries(...)` when several modules each expose a registry.
+- Registering after the first `NavDisplayHelper` composes throws, because the entry provider is built from the registry set.
 - Duplicate route keys fail fast during registration.
 - `NavDisplayHelper(...)` is optional; users may directly use `NavDisplay`.
 

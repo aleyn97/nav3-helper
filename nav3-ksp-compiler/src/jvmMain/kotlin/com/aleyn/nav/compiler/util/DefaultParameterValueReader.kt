@@ -25,7 +25,7 @@ import java.io.InputStreamReader
  * File : https://github.com/raamcosta/compose-destinations/blob/main/compose-destinations-ksp/src/main/kotlin/com/ramcosta/composedestinations/ksp/commons/DefaultParameterValueReader.kt
  */
 
-object DefaultParameterValueReader {
+internal object DefaultParameterValueReader {
 
     fun readDefaultValue(
         resolver: (pckg: String, name: String) -> ResolvedSymbol?,
@@ -232,7 +232,7 @@ private fun String.indexOfFinalClosingParenthesis(): Int? {
 }
 
 @OptIn(KspExperimental::class)
-class DefaultValueProvider(private val resolver: Resolver) {
+internal class DefaultValueProvider(private val resolver: Resolver) {
 
     private val sources = mutableMapOf<String, Pair<List<String>, List<String>>>()
     private val values = mutableMapOf<String, DefaultValue>()
@@ -303,20 +303,20 @@ class DefaultValueProvider(private val resolver: Resolver) {
 
 private const val DEFAULT_VALUE_WINDOW_LINES = 10
 
-class ResolvedSymbol(val isAccessible: Boolean)
+internal class ResolvedSymbol(val isAccessible: Boolean)
 
 private fun ResolvedSymbol?.existsAndIsAccessible() = this != null && this.isAccessible
 private fun ResolvedSymbol?.existsAndIsPrivate() = this != null && !this.isAccessible
 
 
-fun String.removeFromTo(from: String, to: String): String {
+internal fun String.removeFromTo(from: String, to: String): String {
     val startIndex = indexOf(from)
     val endIndex = indexOf(to) + to.length
 
     return kotlin.runCatching { removeRange(startIndex, endIndex) }.getOrNull() ?: this
 }
 
-fun File.readLinesAndImports(
+internal fun File.readLinesAndImports(
     startLineNumber: Int,
     endLineNumber: Int
 ): Pair<List<String>, List<String>> {
@@ -336,7 +336,7 @@ fun File.readLinesAndImports(
 }
 
 
-sealed interface DefaultValue {
+internal sealed interface DefaultValue {
 
     data class Error(val throwable: Throwable) : DefaultValue
 
@@ -348,5 +348,5 @@ sealed interface DefaultValue {
     ) : DefaultValue
 }
 
-class IllegalDestinationsSetup(message: String, cause: Throwable? = null) :
+internal class IllegalDestinationsSetup(message: String, cause: Throwable? = null) :
     RuntimeException(message, cause)

@@ -1,0 +1,154 @@
+public abstract interface annotation class com/aleyn/navigation/annotations/NavDslMarker : java/lang/annotation/Annotation {
+}
+
+public abstract interface annotation class com/aleyn/navigation/annotations/Screen : java/lang/annotation/Annotation {
+	public abstract fun route ()Ljava/lang/String;
+	public abstract fun start ()Z
+}
+
+public final class com/aleyn/navigation/core/ext/DefaultExtKt {
+	public static final fun loadNavRegistry ([Lcom/aleyn/navigation/core/route/NavRegistry;)V
+}
+
+public abstract interface class com/aleyn/navigation/core/intercept/NavUrlInterceptor {
+	public abstract fun intercept (Ljava/lang/String;)Ljava/lang/String;
+}
+
+public abstract interface class com/aleyn/navigation/core/navigator/NavBackStackController {
+	public abstract fun clearResult (Ljava/lang/String;)V
+	public abstract fun consumeResult (Ljava/lang/String;)Ljava/lang/Object;
+	public fun contains (Lcom/aleyn/navigation/core/route/NavScreen;)Z
+	public fun getCanGoBack ()Z
+	public abstract fun getCurrent ()Lcom/aleyn/navigation/core/route/NavScreen;
+	public abstract fun getNavBackStack ()Landroidx/navigation3/runtime/NavBackStack;
+	public abstract fun getPrevious ()Lcom/aleyn/navigation/core/route/NavScreen;
+	public abstract fun getScreens ()Ljava/util/List;
+	public abstract fun getStartRoute ()Lcom/aleyn/navigation/core/route/NavScreen;
+	public abstract fun goBack ()V
+	public abstract fun goBack (Lcom/aleyn/navigation/core/route/NavScreen;Z)V
+	public static synthetic fun goBack$default (Lcom/aleyn/navigation/core/navigator/NavBackStackController;Lcom/aleyn/navigation/core/route/NavScreen;ZILjava/lang/Object;)V
+	public abstract fun hasResult (Ljava/lang/String;)Z
+	public fun indexOf (Lcom/aleyn/navigation/core/route/NavScreen;)I
+	public abstract fun navigate (Lcom/aleyn/navigation/core/route/NavScreen;)V
+	public abstract fun peekResult (Ljava/lang/String;)Ljava/lang/Object;
+	public fun pendingResultCount (Ljava/lang/String;)I
+	public abstract fun remove (Lcom/aleyn/navigation/core/route/NavScreen;)V
+	public abstract fun replace (Lcom/aleyn/navigation/core/route/NavScreen;)V
+	public abstract fun resetToStart ()V
+	public abstract fun setResult (Ljava/lang/String;Ljava/lang/Object;)V
+}
+
+public final class com/aleyn/navigation/core/navigator/NavBackStackController$DefaultImpls {
+	public static fun contains (Lcom/aleyn/navigation/core/navigator/NavBackStackController;Lcom/aleyn/navigation/core/route/NavScreen;)Z
+	public static fun getCanGoBack (Lcom/aleyn/navigation/core/navigator/NavBackStackController;)Z
+	public static synthetic fun goBack$default (Lcom/aleyn/navigation/core/navigator/NavBackStackController;Lcom/aleyn/navigation/core/route/NavScreen;ZILjava/lang/Object;)V
+	public static fun indexOf (Lcom/aleyn/navigation/core/navigator/NavBackStackController;Lcom/aleyn/navigation/core/route/NavScreen;)I
+	public static fun pendingResultCount (Lcom/aleyn/navigation/core/navigator/NavBackStackController;Ljava/lang/String;)I
+}
+
+public final class com/aleyn/navigation/core/navigator/NavBackStackState : com/aleyn/navigation/core/navigator/NavBackStackController {
+	public static final field $stable I
+	public fun clearResult (Ljava/lang/String;)V
+	public fun consumeResult (Ljava/lang/String;)Ljava/lang/Object;
+	public fun contains (Lcom/aleyn/navigation/core/route/NavScreen;)Z
+	public fun getCanGoBack ()Z
+	public fun getCurrent ()Lcom/aleyn/navigation/core/route/NavScreen;
+	public fun getNavBackStack ()Landroidx/navigation3/runtime/NavBackStack;
+	public fun getPrevious ()Lcom/aleyn/navigation/core/route/NavScreen;
+	public fun getScreens ()Ljava/util/List;
+	public fun getStartRoute ()Lcom/aleyn/navigation/core/route/NavScreen;
+	public fun goBack ()V
+	public fun goBack (Lcom/aleyn/navigation/core/route/NavScreen;Z)V
+	public fun hasResult (Ljava/lang/String;)Z
+	public fun indexOf (Lcom/aleyn/navigation/core/route/NavScreen;)I
+	public fun navigate (Lcom/aleyn/navigation/core/route/NavScreen;)V
+	public fun peekResult (Ljava/lang/String;)Ljava/lang/Object;
+	public fun pendingResultCount (Ljava/lang/String;)I
+	public fun remove (Lcom/aleyn/navigation/core/route/NavScreen;)V
+	public fun replace (Lcom/aleyn/navigation/core/route/NavScreen;)V
+	public fun resetToStart ()V
+	public fun setResult (Ljava/lang/String;Ljava/lang/Object;)V
+}
+
+public final class com/aleyn/navigation/core/navigator/NavigatorKt {
+	public static final fun getLocalNavBackStackState ()Landroidx/compose/runtime/ProvidableCompositionLocal;
+	public static final fun rememberHelperBackStack (Lcom/aleyn/navigation/core/route/NavScreen;Landroidx/savedstate/serialization/SavedStateConfiguration;Landroidx/compose/runtime/Composer;I)Lcom/aleyn/navigation/core/navigator/NavBackStackState;
+	public static final fun rememberHelperBackStack (Lcom/aleyn/navigation/core/route/NavScreen;Ljava/util/Set;Landroidx/compose/runtime/Composer;I)Lcom/aleyn/navigation/core/navigator/NavBackStackState;
+	public static final fun rememberHelperBackStack (Lcom/aleyn/navigation/core/route/NavScreen;Lkotlinx/serialization/modules/SerializersModule;Landroidx/compose/runtime/Composer;I)Lcom/aleyn/navigation/core/navigator/NavBackStackState;
+}
+
+public final class com/aleyn/navigation/core/route/EntryProviderKt {
+	public static final fun getEntryProvider (Ljava/util/Set;)Lkotlin/jvm/functions/Function1;
+	public static final fun getEntryProvider ([Lcom/aleyn/navigation/core/route/NavRegistry;)Lkotlin/jvm/functions/Function1;
+}
+
+public final class com/aleyn/navigation/core/route/NavCenter {
+	public static final field $stable I
+	public static final field INSTANCE Lcom/aleyn/navigation/core/route/NavCenter;
+	public final fun addInterceptor (Lcom/aleyn/navigation/core/intercept/NavUrlInterceptor;)V
+	public final fun addRegistries (Ljava/util/Set;)V
+	public final fun clearInterceptors ()V
+	public final fun clearPendingNavigation ()V
+	public final fun clearRegistries ()V
+	public final fun debugSnapshot ()Ljava/lang/String;
+	public final fun getActiveHost ()Lcom/aleyn/navigation/core/navigator/NavBackStackController;
+	public final fun getHasHost ()Z
+	public final fun getHasPendingNavigation ()Z
+	public final fun getRegistries ()Ljava/util/Set;
+	public final fun goBack ()Z
+	public final fun navigate (Lcom/aleyn/navigation/core/route/NavScreen;)Z
+	public final fun navigate (Ljava/lang/String;)Z
+	public final fun replace (Lcom/aleyn/navigation/core/route/NavScreen;)Z
+	public final fun resolve (Ljava/lang/String;)Lcom/aleyn/navigation/core/route/NavScreen;
+	public final fun setInterceptors (Ljava/util/List;)V
+	public final fun setRegistries (Ljava/util/Set;)V
+}
+
+public abstract interface class com/aleyn/navigation/core/route/NavRegistry {
+	public abstract fun entryProvider (Landroidx/navigation3/runtime/EntryProviderScope;)V
+	public fun getRoutes ()Ljava/util/Set;
+	public fun getSerializersModule ()Lkotlinx/serialization/modules/SerializersModule;
+	public fun resolve (Lcom/aleyn/navigation/core/route/ParsedRouteUrl;)Lcom/aleyn/navigation/core/route/NavScreen;
+}
+
+public final class com/aleyn/navigation/core/route/NavRegistry$DefaultImpls {
+	public static fun getRoutes (Lcom/aleyn/navigation/core/route/NavRegistry;)Ljava/util/Set;
+	public static fun getSerializersModule (Lcom/aleyn/navigation/core/route/NavRegistry;)Lkotlinx/serialization/modules/SerializersModule;
+	public static fun resolve (Lcom/aleyn/navigation/core/route/NavRegistry;Lcom/aleyn/navigation/core/route/ParsedRouteUrl;)Lcom/aleyn/navigation/core/route/NavScreen;
+}
+
+public abstract interface class com/aleyn/navigation/core/route/NavScreen : androidx/navigation3/runtime/NavKey {
+}
+
+public final class com/aleyn/navigation/core/route/ParsedRouteUrl {
+	public static final field $stable I
+	public fun <init> (Ljava/lang/String;Ljava/lang/String;Ljava/util/Map;)V
+	public final fun component1 ()Ljava/lang/String;
+	public final fun component2 ()Ljava/lang/String;
+	public final fun component3 ()Ljava/util/Map;
+	public final fun copy (Ljava/lang/String;Ljava/lang/String;Ljava/util/Map;)Lcom/aleyn/navigation/core/route/ParsedRouteUrl;
+	public static synthetic fun copy$default (Lcom/aleyn/navigation/core/route/ParsedRouteUrl;Ljava/lang/String;Ljava/lang/String;Ljava/util/Map;ILjava/lang/Object;)Lcom/aleyn/navigation/core/route/ParsedRouteUrl;
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getQueryParameters ()Ljava/util/Map;
+	public final fun getRawUrl ()Ljava/lang/String;
+	public final fun getRouteKey ()Ljava/lang/String;
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
+public final class com/aleyn/navigation/core/route/RouteUrlKt {
+	public static final fun encodeRouteQueryValue (Ljava/lang/String;)Ljava/lang/String;
+	public static final fun getNavRouteJson ()Lkotlinx/serialization/json/Json;
+	public static final fun parseRouteUrl (Ljava/lang/String;)Lcom/aleyn/navigation/core/route/ParsedRouteUrl;
+	public static final fun routeKey (Ljava/lang/String;)Ljava/lang/String;
+}
+
+public final class com/aleyn/navigation/core/ui/NavDisplayHelperKt {
+	public static final fun NavDisplayHelper (Lcom/aleyn/navigation/core/navigator/NavBackStackController;Lkotlin/jvm/functions/Function1;Landroidx/compose/ui/Modifier;Landroidx/compose/ui/Alignment;Ljava/util/List;Ljava/util/List;Landroidx/compose/animation/SizeTransform;Lkotlin/jvm/functions/Function1;Lkotlin/jvm/functions/Function1;Lkotlin/jvm/functions/Function2;Landroidx/compose/runtime/Composer;II)V
+	public static final fun NavDisplayHelper (Lcom/aleyn/navigation/core/route/NavScreen;Ljava/util/Set;Landroidx/compose/ui/Modifier;Landroidx/compose/ui/Alignment;Ljava/util/List;Ljava/util/List;Landroidx/compose/animation/SizeTransform;Lkotlin/jvm/functions/Function1;Lkotlin/jvm/functions/Function1;Lkotlin/jvm/functions/Function2;Landroidx/compose/runtime/Composer;II)V
+}
+
+public final class com/aleyn/navigation/core/util/RouterUtilKt {
+	public static final fun navSerializersModule (Ljava/util/Set;)Lkotlinx/serialization/modules/SerializersModule;
+}
+

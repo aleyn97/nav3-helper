@@ -109,6 +109,14 @@ fun NavDisplayHelper(
     ) -> ContentTransform = defaultPredictivePopTransitionSpec()
 ) {
 
+    // An empty set produces an entry provider with no destinations, which renders as a blank
+    // screen (or an opaque "no entry" failure) with no hint about the cause.
+    require(navRegistrySet.isNotEmpty()) {
+        "NavDisplayHelper was composed with no registered destinations. " +
+                "Call NavCenter.setRegistries(...) (or loadNavRegistry(...)) in Application.onCreate " +
+                "before the first composition, or pass navRegistrySet explicitly."
+    }
+
     val backStack = rememberHelperBackStack(
         startRoute,
         navRegistrySet

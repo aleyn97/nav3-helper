@@ -7,7 +7,7 @@ import com.google.devtools.ksp.symbol.KSValueParameter
  * @author : Aleyn
  * @date : 2025/11/19 15:44
  */
-sealed class MetaData {
+internal sealed class MetaData {
 
     data class RegistryModel(
         val registryName: String,

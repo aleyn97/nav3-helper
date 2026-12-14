@@ -12,6 +12,7 @@ import kotlin.test.AfterTest
 import kotlin.test.BeforeTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFailsWith
 import kotlin.test.assertFalse
 import kotlin.test.assertTrue
 
@@ -46,20 +47,47 @@ class NavCenterTest {
 
     @Test
     fun navigate_is_queued_until_registries_are_registered() {
+        assertTrue(NavCenter.navigate("app://detail?value=late"))
+        assertTrue(NavCenter.hasPendingNavigation)
+
+        // Registries must be registered before a host composes: the entry provider is built from
+        // the registry set, so a host attached earlier would keep an empty screen set.
+        NavCenter.setRegistries(setOf(DetailRegistry))
+
         val host = newHost()
+        assertEquals(listOf<NavScreen>(CenterRoot), host.screens)
+
         NavCenter.attachHost(host)
         try {
-            assertTrue(NavCenter.navigate("app://detail?value=late"))
-            assertTrue(NavCenter.hasPendingNavigation)
-            assertEquals(listOf<NavScreen>(CenterRoot), host.screens)
-
-            NavCenter.setRegistries(setOf(DetailRegistry))
-
             assertEquals(listOf(CenterRoot, CenterDetail("late")), host.screens)
             assertFalse(NavCenter.hasPendingNavigation)
         } finally {
             NavCenter.detachHost(host)
         }
+    }
+
+    @Test
+    fun registering_registries_after_a_host_attached_fails_fast() {
+        val host = newHost()
+        NavCenter.attachHost(host)
+        try {
+            assertFailsWith<IllegalStateException> {
+                NavCenter.setRegistries(setOf(DetailRegistry))
+            }
+            assertTrue(NavCenter.registries.isEmpty())
+        } finally {
+            NavCenter.detachHost(host)
+        }
+    }
+
+    @Test
+    fun add_registries_merges_feature_modules() {
+        NavCenter.addRegistries(setOf(DetailRegistry))
+        NavCenter.addRegistries(setOf(OtherRegistry))
+
+        assertTrue(NavCenter.registries.contains(DetailRegistry))
+        assertTrue(NavCenter.registries.contains(OtherRegistry))
+        assertEquals(NavCenter.resolve("app://other"), CenterDetail("other"))
     }
 
     @Test
@@ -152,6 +180,15 @@ private fun resetNavCenter() {
 
 private fun newHost(): NavBackStackController =
     NavBackStackState(CenterRoot, NavBackStack(CenterRoot))
+
+private object OtherRegistry : NavRegistry {
+    override val routes: Set<String> = setOf("app://other")
+
+    override fun entryProvider(scope: EntryProviderScope<NavScreen>) = Unit
+
+    override fun resolve(parsedRouteUrl: ParsedRouteUrl): NavScreen =
+        CenterDetail(parsedRouteUrl.queryParameters["value"] ?: "other")
+}
 
 private object DetailRegistry : NavRegistry {
     override val routes: Set<String> = setOf("app://detail")

@@ -7,5 +7,5 @@ package com.aleyn.nav.compiler
  * Compiler Options
  *
  */
-enum class NavOptions {
+internal enum class NavOptions {
 }

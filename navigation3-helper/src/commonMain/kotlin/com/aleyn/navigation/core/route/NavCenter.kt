@@ -72,8 +72,34 @@ object NavCenter {
         dispatchPendingNavigation()
     }
 
+    /**
+     * Replaces the registered registries.
+     *
+     * Call this once during application startup, before the first composition. Registries are read
+     * while the entry provider is built, so changing them after a host has been attached would
+     * silently leave that host with a stale screen set.
+     *
+     * @throws IllegalStateException when a host is already attached and the registries would
+     * change. Use [addRegistries] during startup to compose several modules' registries.
+     */
     fun setRegistries(registries: Set<NavRegistry>) {
-        val duplicatedRoutes = duplicateRouteDetails(registries)
+        applyRegistries(registries, replace = true)
+    }
+
+    /**
+     * Adds registries to the current set, keeping the ones registered before.
+     *
+     * Useful when several feature modules each expose their own `NavRegistry`. Same rules as
+     * [setRegistries]: call it before the first composition.
+     */
+    fun addRegistries(registries: Set<NavRegistry>) {
+        applyRegistries(registries, replace = false)
+    }
+
+    private fun applyRegistries(registries: Set<NavRegistry>, replace: Boolean) {
+        val merged = if (replace) registries else _registries + registries
+
+        val duplicatedRoutes = duplicateRouteDetails(merged)
         require(duplicatedRoutes.isEmpty()) {
             buildString {
                 append("Duplicate navigation routes found:")
@@ -85,10 +111,19 @@ object NavCenter {
                 }
             }
         }
-        this._registries.clear()
-        this._registries.addAll(registries)
+
+        check(hosts.isEmpty() || merged == _registries) {
+            "NavCenter registries changed after a navigation host was attached. " +
+                    "The entry provider is built from the registry set while the host composes, " +
+                    "so a late change would leave the visible screens stale. " +
+                    "Register every registry in Application.onCreate (before the first composition), " +
+                    "or call NavCenter.clearRegistries() first if this is intentional (tests only)."
+        }
+
+        _registries.clear()
+        _registries.addAll(merged)
         routeRegistryIndex.clear()
-        registries.forEach { registry ->
+        merged.forEach { registry ->
             registry.routes.forEach { route ->
                 routeRegistryIndex[routeKey(route)] = registry
             }

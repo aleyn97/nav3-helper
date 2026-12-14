@@ -14,7 +14,7 @@ import com.google.devtools.ksp.validate
  * @date : 2025/11/19 14:53
  */
 
-class NavDataScanner(private val logger: KSPLogger) {
+internal class NavDataScanner(private val logger: KSPLogger) {
 
     fun findInvalidSymbols(resolver: Resolver): List<KSAnnotated> {
         val invalidSymbols = resolver.getInvalidSymbols<Screen>()

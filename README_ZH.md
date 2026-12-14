@@ -375,6 +375,8 @@ result store 只存在内存中，进程被回收后不会恢复；目标页面�
 
 - registry 是应用级全局配置
 - 推荐在应用启动时通过 `NavCenter.setRegistries(...)` 一次性注册
+- 多个模块各自持有 registry 时，用 `loadNavRegistry(...)` 或 `NavCenter.addRegistries(...)` 合并
+- 第一个 `NavDisplayHelper` 组合之后再注册会直接抛异常（entry provider 是按当时的 registry 集合构建的）
 - 重复 route key 会在注册阶段直接失败
 - `NavDisplayHelper(...)` 是可选便利层，也可以直接使用 `NavDisplay`
 - 可以通过 `NavCenter.debugSnapshot()` 查看当前注册信息、拦截器数量和 host 状态
