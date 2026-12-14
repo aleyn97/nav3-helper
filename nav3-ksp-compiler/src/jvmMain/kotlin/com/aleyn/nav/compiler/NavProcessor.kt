@@ -43,8 +43,6 @@ class NavProcessor(
         val moduleName = resolver.getModuleName().asString()
         logger.logging("start scan symbols ...")
 
-        logger.warn("$moduleName ")
-
         val invalidSymbols = screenDataScanner.findInvalidSymbols(resolver)
         if (invalidSymbols.isNotEmpty()) {
             logger.logging("Invalid symbols found")

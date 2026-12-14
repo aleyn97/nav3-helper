@@ -4,6 +4,7 @@ import org.jetbrains.kotlin.gradle.plugin.mpp.KotlinNativeTarget
 
 plugins {
     alias(libs.plugins.multiplatform)
+    alias(libs.plugins.androidKotlinMultiplatformLibrary)
     alias(libs.plugins.compose)
     alias(libs.plugins.compose.compiler)
     alias(libs.plugins.kotlinxSerialization)
@@ -14,6 +15,14 @@ kotlin {
 
     jvmToolchain(17)
 
+    android {
+        namespace = "com.aleyn.navigation.helper"
+        compileSdk = 37
+        compilerOptions {
+            jvmTarget.set(JvmTarget.JVM_11)
+        }
+    }
+
     jvm {
         compilerOptions {
             jvmTarget.set(JvmTarget.JVM_11)
@@ -23,15 +32,17 @@ kotlin {
     @OptIn(ExperimentalWasmDsl::class)
     wasmJs { browser() }
 
-    iosX64()
+    // navigation3 1.2.0 dropped the iosX64 (Intel simulator) artifacts.
     iosArm64()
     iosSimulatorArm64()
 
     sourceSets {
         commonMain.dependencies {
-            implementation(libs.compose.runtime)
-            implementation(libs.bundles.navigation3)
-            implementation(libs.kotlinx.serialization.json)
+            // Public API exposes Compose, Navigation 3 and kotlinx.serialization types, so these
+            // have to be `api` dependencies for consumers to compile against them.
+            api(libs.compose.runtime)
+            api(libs.bundles.navigation3)
+            api(libs.kotlinx.serialization.json)
         }
 
         commonTest.dependencies {

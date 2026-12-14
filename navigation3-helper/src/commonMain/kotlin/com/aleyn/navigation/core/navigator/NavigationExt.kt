@@ -32,11 +32,13 @@ inline fun <reified T> NavBackStackController.consumeResultEffect(
     key: String = T::class.toString(),
     crossinline onResult: (T?) -> Unit
 ) {
-    val hasPendingResult = hasResult(key)
-    val peekedResult = if (hasPendingResult) peekResult<T>(key) else null
+    // Track the queue length as well: two identical values would otherwise produce the same
+    // hasResult/peek pair, and the second one would never be consumed.
+    val pendingCount = pendingResultCount(key)
+    val peekedResult = if (pendingCount > 0) peekResult<T>(key) else null
 
-    LaunchedEffect(key, hasPendingResult, peekedResult) {
-        if (!hasPendingResult) return@LaunchedEffect
+    LaunchedEffect(key, pendingCount, peekedResult) {
+        if (pendingCount <= 0) return@LaunchedEffect
         onResult(consumeResult<T>(key))
     }
 }
@@ -55,6 +57,5 @@ internal inline fun <reified T> NavBackStackController.readTypedResult(
                     "but ${T::class.simpleName} was requested."
         )
     }
-    @Suppress("UNCHECKED_CAST")
-    return value as T?
+    return value
 }

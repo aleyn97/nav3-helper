@@ -1,11 +1,9 @@
 package com.aleyn.navigation.core.navigator
 
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.MutableState
 import androidx.compose.runtime.Stable
 import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.runtime.mutableStateMapOf
-import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.navigation3.runtime.NavBackStack
 import androidx.navigation3.runtime.rememberNavBackStack
@@ -25,7 +23,21 @@ class NavBackStackState internal constructor(
     override val startRoute: NavScreen,
     internal val entries: NavBackStack<NavScreen>
 ) : NavBackStackController {
-    private val resultStore = mutableStateMapOf<String, MutableState<Any?>>()
+    /**
+     * A queued result plus the screen that is supposed to consume it.
+     *
+     * [owner] is the entry below the page that produced the result, i.e. the page the user returns
+     * to. Keeping it lets [pruneResults] drop results whose target page is gone.
+     */
+    private data class PendingResult(val value: Any?, val owner: NavScreen?)
+
+    /**
+     * Pending results per key. Values are queued in insertion order.
+     *
+     * The map values must stay immutable: replacing the list creates a snapshot write that Compose
+     * can observe, while mutating a list in place would not invalidate readers.
+     */
+    private val resultStore = mutableStateMapOf<String, List<PendingResult>>()
 
     override val navBackStack: NavBackStack<NavScreen> get() = entries
 
@@ -40,60 +52,105 @@ class NavBackStackState internal constructor(
     }
 
     override fun goBack() {
+        // The start destination is the anchor of the back stack: never pop it.
+        if (!canGoBack) return
         entries.removeLastOrNull()
+        pruneResults()
     }
 
     override fun goBack(direction: NavScreen, inclusive: Boolean) {
-        val index = entries.indexOf(direction)
+        val index = entries.lastIndexOf(direction)
         if (index == -1) return
 
         val fromIndex = if (inclusive) index else index + 1
         if (fromIndex >= entries.size) return
-        if (fromIndex == 0) {
-            entries.removeAll(entries.subList(1, entries.size))
-            return
-        }
 
-        entries.removeAll(entries.subList(fromIndex, entries.size))
+        // Keep at least the start destination.
+        val keepSize = fromIndex.coerceAtLeast(1)
+        if (keepSize < entries.size) {
+            entries.subList(keepSize, entries.size).clear()
+            pruneResults()
+        }
     }
 
     override fun replace(direction: NavScreen) {
         entries.lastOrNull() ?: return
         entries[entries.lastIndex] = direction
+        pruneResults()
     }
 
     override fun remove(direction: NavScreen) {
-        if (entries.size == 1 && entries.firstOrNull() == direction) return
-        entries.remove(direction)
+        val index = entries.lastIndexOf(direction)
+        // index 0 is the start destination and must stay on the stack.
+        if (index <= 0) return
+        entries.removeAt(index)
+        pruneResults()
     }
 
     override fun resetToStart() {
         entries.clear()
         entries.add(startRoute)
+        pruneResults()
     }
 
     /**
-     * 设置返回值
+     * 设置返回值。
+     *
+     * 同一个 key 多次调用会按调用顺序排队，[consumeResult] 每次只取最早的一个。
      */
     override fun setResult(key: String, value: Any?) {
-        resultStore[key] = mutableStateOf(value)
+        val owner = entries.getOrNull(entries.lastIndex - 1)
+        resultStore[key] = resultStore[key].orEmpty() + PendingResult(value, owner)
     }
 
     override fun peekResult(key: String): Any? {
-        return resultStore[key]?.value
+        return resultStore[key]?.firstOrNull()?.value
     }
 
     override fun consumeResult(key: String): Any? {
-        val result = resultStore[key] ?: return null
-        val value = result.value
-        resultStore.remove(key)
-        return value
+        val pending = resultStore[key] ?: return null
+        if (pending.isEmpty()) return null
+
+        val value = pending.first()
+        val rest = pending.subList(1, pending.size).toList()
+        if (rest.isEmpty()) {
+            resultStore.remove(key)
+        } else {
+            resultStore[key] = rest
+        }
+        return value.value
     }
 
-    override fun hasResult(key: String): Boolean = key in resultStore
+    override fun hasResult(key: String): Boolean = resultStore[key]?.isNotEmpty() == true
 
     override fun clearResult(key: String) {
         resultStore.remove(key)
+    }
+
+    override fun pendingResultCount(key: String): Int = resultStore[key]?.size ?: 0
+
+    /**
+     * Drops queued results whose target page is no longer on the back stack.
+     *
+     * A result is owned by the entry below the page that produced it, which is normally the page
+     * that consumes it. Without this, a flow that is abandoned (the page is popped again before the
+     * result is read) would keep the payload alive for the whole process lifetime.
+     *
+     * Ownership is matched with [NavScreen.equals], so a result survives while any equal
+     * destination is still on the stack.
+     */
+    private fun pruneResults() {
+        if (resultStore.isEmpty()) return
+
+        val alive = entries.toHashSet()
+        resultStore.keys.toList().forEach { key ->
+            val pending = resultStore[key] ?: return@forEach
+            val kept = pending.filter { (it.owner == null) || (it.owner in alive) }
+            when {
+                kept.isEmpty() -> resultStore.remove(key)
+                kept.size != pending.size -> resultStore[key] = kept
+            }
+        }
     }
 }
 

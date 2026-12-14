@@ -8,30 +8,68 @@ import com.aleyn.navigation.core.util.duplicateRouteDetails
  *  @author : Aleyn
  *  @date : 2026/2/25 16:36
  *
- * Global URL navigation entry.
+ * Global navigation entry.
  *
  * This object does not own navigation state. It holds global registries and interceptors, then
- * forwards resolved destinations to the currently attached host.
+ * forwards destinations to the currently active host.
+ *
+ * Hosts are stacked: the most recently attached host wins, so a nested `NavDisplay` (dialog,
+ * bottom sheet, secondary pane, desktop window) receives navigation while it is on screen, and
+ * detaching it hands control back to the previous host.
+ *
+ * URL navigation requested before a host is available is queued and replayed once both a host and
+ * the registry that owns the route are available. That is what makes deep links dispatched from
+ * `Application.onCreate` (or from a cold-start intent) work regardless of whether the host or the
+ * registries are created first.
+ *
+ * All methods are expected to be called from the main thread.
  */
 object NavCenter {
 
-    private var backStack: NavBackStackController? = null
+    private val hosts = mutableListOf<NavBackStackController>()
+    private val pendingUrls = mutableListOf<String>()
 
     private val _registries = linkedSetOf<NavRegistry>()
     private val routeRegistryIndex = linkedMapOf<String, NavRegistry>()
 
-    val registries: Set<NavRegistry> get() = _registries
+    /**
+     * The registered registries.
+     *
+     * Reading this never triggers recomposition, so register every registry before the first
+     * composition when you rely on `NavDisplayHelper`'s default registry set.
+     */
+    val registries: Set<NavRegistry> = _registries
 
     private val interceptors = mutableListOf<NavUrlInterceptor>()
 
+    /**
+     * The host that receives navigation right now, i.e. the most recently attached one.
+     **/
+    val activeHost: NavBackStackController? get() = hosts.lastOrNull()
+
+    val hasHost: Boolean get() = hosts.isNotEmpty()
+
+    /**
+     * True while URL navigations are waiting for a host or for [setRegistries].
+     **/
+    val hasPendingNavigation: Boolean get() = pendingUrls.isNotEmpty()
+
+    /**
+     * Upper bound for queued cold-start URLs; the oldest one is dropped first.
+     **/
+    private const val MAX_PENDING_URLS = 16
+
     internal fun attachHost(host: NavBackStackController) {
-        backStack = host
+        // Keep a single entry per host and give the re-attached host the highest priority.
+        hosts.remove(host)
+        hosts.add(host)
+        dispatchPendingNavigation()
     }
 
     internal fun detachHost(host: NavBackStackController) {
-        if (backStack === host) {
-            backStack = null
-        }
+        hosts.remove(host)
+        // A nested host may have been covering another one: let it receive queued navigation.
+        dispatchPendingNavigation()
     }
 
     fun setRegistries(registries: Set<NavRegistry>) {
@@ -55,6 +93,7 @@ object NavCenter {
                 routeRegistryIndex[routeKey(route)] = registry
             }
         }
+        dispatchPendingNavigation()
     }
 
     fun clearRegistries() {
@@ -75,34 +114,154 @@ object NavCenter {
         interceptors.clear()
     }
 
+    /** Drops every queued URL navigation. Useful for tests and for "cancel pending deep link". */
+    fun clearPendingNavigation() {
+        pendingUrls.clear()
+    }
+
     fun resolve(url: String): NavScreen? {
         val finalUrl = interceptedUrl(url) ?: return null
-        val parsedRouteUrl = parseRouteUrl(finalUrl)
+        return resolveIntercepted(finalUrl)
+    }
+
+    /** Resolves a URL that has already passed through [interceptors]. */
+    private fun resolveIntercepted(url: String): NavScreen? {
+        val parsedRouteUrl = parseRouteUrl(url)
         val registry = routeRegistryIndex[parsedRouteUrl.routeKey] ?: return null
         return registry.resolve(parsedRouteUrl)
     }
 
+    /**
+     * Navigates to [url].
+     *
+     * Returns `true` when the navigation was dispatched immediately, or queued because no host or
+     * no registry was available yet. Returns `false` when the URL is blank, was cancelled by an
+     * interceptor, or cannot be resolved while the registries are already loaded (unknown route or
+     * missing required argument), since retrying later would fail the same way.
+     */
     fun navigate(url: String): Boolean {
-        val screen = resolve(url) ?: return false
-        backStack?.navigate(screen) ?: return false
-        return true
+        if (url.isBlank()) return false
+
+        // Intercept exactly once. The queued value is replayed later, and running the chain again
+        // would execute non-idempotent interceptors (one-time tokens, login redirects) twice.
+        val intercepted = interceptedUrl(url) ?: return false
+
+        val screen = resolveIntercepted(intercepted)
+        if (screen != null) {
+            val host = activeHost
+            if (host != null) {
+                host.navigate(screen)
+                return true
+            }
+        } else if (routeRegistryIndex.isNotEmpty()) {
+            return false
+        }
+
+        return enqueueUrl(intercepted)
     }
 
+    /**
+     * Navigates to [direction] on the active host.
+     *
+     * Returns `false` when no host is attached: a destination instance belongs to the current UI
+     * and is never queued.
+     */
     fun navigate(direction: NavScreen): Boolean {
-        backStack ?: return false
-        backStack?.navigate(direction)
+        val host = activeHost ?: return false
+        host.navigate(direction)
         return true
     }
 
     fun goBack(): Boolean {
-        backStack ?: return false
-        backStack?.goBack()
+        val host = activeHost ?: return false
+        if (!host.canGoBack) return false
+        host.goBack()
         return true
+    }
+
+    /**
+     * Replaces the top entry of the active host.
+     *
+     * Always requires an attached host: a replace depends on the current stack, so there is
+     * nothing sensible to queue when no host exists yet.
+     */
+    fun replace(direction: NavScreen): Boolean {
+        val host = activeHost ?: return false
+        host.replace(direction)
+        return true
+    }
+
+    /**
+     * Human readable snapshot of the global state, intended for logs and bug reports.
+     */
+    fun debugSnapshot(): String = buildString {
+        append("NavCenter(")
+        append("registries=")
+        append(registries.map { it::class.simpleName ?: "UnknownRegistry" })
+        append(", routes=")
+        append(routeRegistryIndex.size)
+        append(", interceptors=")
+        append(interceptors.size)
+        append(", hosts=")
+        append(hosts.size)
+        append(", activeEntries=")
+        append(activeHost?.screens?.size ?: 0)
+        append(", pendingUrls=")
+        append(pendingUrls.size)
+        append(')')
+    }
+
+    private fun enqueueUrl(url: String): Boolean {
+        pendingUrls += url
+        trimPendingUrls()
+        return true
+    }
+
+    private fun trimPendingUrls() {
+        while (pendingUrls.size > MAX_PENDING_URLS) {
+            pendingUrls.removeAt(0)
+        }
+    }
+
+    private fun dispatchPendingNavigation() {
+        if (pendingUrls.isEmpty()) return
+        if (hosts.isEmpty()) return
+
+        // Snapshot + clear first: navigating may re-enter NavCenter.
+        val queued = pendingUrls.toList()
+        pendingUrls.clear()
+
+        val unresolved = mutableListOf<String>()
+        for ((index, url) in queued.withIndex()) {
+            // Read the host on every iteration: navigating may attach a nested host that should
+            // receive the remaining destinations instead of the one we started with.
+            val host = activeHost
+            if (host == null) {
+                unresolved += queued.subList(index, queued.size)
+                break
+            }
+
+            // Queued URLs already ran through the interceptors in [navigate]; do not run them again.
+            val registriesLoaded = routeRegistryIndex.isNotEmpty()
+            val screen = if (registriesLoaded) resolveIntercepted(url) else null
+            when {
+                screen != null -> host.navigate(screen)
+                !registriesLoaded -> unresolved += url
+                // Registries are loaded but the route no longer resolves: drop it, matching the
+                // "unknown route returns false" behaviour of navigate().
+            }
+        }
+
+        if (unresolved.isNotEmpty()) {
+            // Keep unresolved URLs ahead of anything enqueued while dispatching.
+            pendingUrls.addAll(0, unresolved)
+            trimPendingUrls()
+        }
     }
 
     private fun interceptedUrl(url: String): String? {
         var currentUrl: String? = url
-        interceptors.forEach { interceptor ->
+        interceptors.toList().forEach { interceptor ->
             currentUrl = currentUrl?.let(interceptor::intercept) ?: return null
         }
         return currentUrl

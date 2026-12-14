@@ -7,7 +7,6 @@ import com.google.devtools.ksp.isPublic
 import com.google.devtools.ksp.processing.Resolver
 import com.google.devtools.ksp.symbol.FileLocation
 import com.google.devtools.ksp.symbol.KSValueParameter
-import com.google.devtools.ksp.symbol.NonExistLocation
 import java.io.BufferedReader
 import java.io.File
 import java.io.FileInputStream
@@ -233,47 +232,76 @@ private fun String.indexOfFinalClosingParenthesis(): Int? {
 }
 
 @OptIn(KspExperimental::class)
-fun KSValueParameter.getDefaultValue(resolver: Resolver): DefaultValue {
-    if (!hasDefault) return DefaultValue.NonExistent
+class DefaultValueProvider(private val resolver: Resolver) {
 
-    /*
-        This is not ideal: having to read the first n lines of the file,
-        and parse the default value manually from the source code
-        I haven't found a better way yet, seems like there is no other
-        way in KSP :/
-    */
+    private val sources = mutableMapOf<String, Pair<List<String>, List<String>>>()
+    private val values = mutableMapOf<String, DefaultValue>()
 
-    if (location is NonExistLocation) {
-        return DefaultValue.Error(
-            IllegalDestinationsSetup(
-                "Cannot detect default value for navigation" +
-                        " argument '${name!!.asString()}' because we don't have access to source code. " +
-                        "Nav argument classes from other modules with default values are not supported!"
+    /**
+     * Reads (and caches) the default value of [parameter].
+     *
+     * The same parameter is requested twice per compilation - once for the generated destination
+     * class and once for the route resolver - so the file content and the parsed value are cached
+     * for the lifetime of this provider.
+     */
+    fun defaultValueOf(parameter: KSValueParameter): DefaultValue {
+        if (!parameter.hasDefault) return DefaultValue.NonExistent
+
+        val fileLocation = parameter.location as? FileLocation
+            ?: return DefaultValue.Error(
+                IllegalDestinationsSetup(
+                    "Cannot detect the default value of navigation argument " +
+                            "'${parameter.name?.asString()}' because its source is not available. " +
+                            "Parameters declared in another module with default values are not " +
+                            "supported."
+                )
             )
-        )
+
+        val parameterName = parameter.name?.asString().orEmpty()
+        val cacheKey = "${fileLocation.filePath}:${fileLocation.lineNumber}:$parameterName"
+        values[cacheKey]?.let { return it }
+
+        val value = runCatching {
+            val (lines, imports) = sourceOf(fileLocation.filePath)
+            DefaultParameterValueReader.readDefaultValue(
+                resolver = ::resolveSymbol,
+                srcCodeLines = lines
+                    .drop(fileLocation.lineNumber - 1)
+                    .take(DEFAULT_VALUE_WINDOW_LINES),
+                packageName = parameter.containingFile?.packageName?.asString().orEmpty(),
+                imports = imports,
+                argName = parameterName,
+                argType = parameter.type.resolve().declaration.simpleName.asString()
+            )
+        }.getOrElse { throwable ->
+            DefaultValue.Error(
+                IllegalDestinationsSetup(
+                    "Failed to read the default value of '$parameterName': " +
+                            (throwable.message ?: throwable::class.simpleName.orEmpty()),
+                    throwable
+                )
+            )
+        }
+
+        values[cacheKey] = value
+        return value
     }
 
-    val fileLocation = location as FileLocation
-    val (lines, imports) = File(fileLocation.filePath)
-        .readLinesAndImports(fileLocation.lineNumber, fileLocation.lineNumber + 10)
+    private fun sourceOf(filePath: String): Pair<List<String>, List<String>> =
+        sources.getOrPut(filePath) {
+            // Read the file once per compilation, each parameter slices its own window.
+            File(filePath).readLinesAndImports(1, Int.MAX_VALUE)
+        }
 
-    return DefaultParameterValueReader.readDefaultValue(
-        resolver = { pckg, name ->
-            runCatching {
-                resolver.getDeclarationsFromPackage(pckg)
-                    .firstOrNull { it.simpleName.asString().contains(name) }
-                    ?.let {
-                        ResolvedSymbol(it.isPublic() || it.isInternal())
-                    }
-            }.getOrNull()
-        },
-        srcCodeLines = lines,
-        packageName = this.containingFile!!.packageName.asString(),
-        imports = imports,
-        argName = name!!.asString(),
-        argType = type.resolve().declaration.simpleName.asString()
-    )
+    private fun resolveSymbol(packageName: String, name: String): ResolvedSymbol? =
+        runCatching {
+            resolver.getDeclarationsFromPackage(packageName)
+                .firstOrNull { it.simpleName.asString().contains(name) }
+                ?.let { ResolvedSymbol(it.isPublic() || it.isInternal()) }
+        }.getOrNull()
 }
+
+private const val DEFAULT_VALUE_WINDOW_LINES = 10
 
 class ResolvedSymbol(val isAccessible: Boolean)
 

@@ -1,6 +1,5 @@
 package com.aleyn.navigation.core.ext
 
-import com.aleyn.navigation.annotations.NavDslMarker
 import com.aleyn.navigation.core.route.NavCenter
 import com.aleyn.navigation.core.route.NavRegistry
 
@@ -14,7 +13,6 @@ import com.aleyn.navigation.core.route.NavRegistry
 /**
  * 入口
  */
-@NavDslMarker
 fun loadNavRegistry(vararg registry: NavRegistry) {
     NavCenter.setRegistries(registry.toSet())
 }

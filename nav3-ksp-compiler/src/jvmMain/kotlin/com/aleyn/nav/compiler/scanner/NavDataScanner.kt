@@ -39,6 +39,20 @@ class NavDataScanner(private val logger: KSPLogger) {
                 }
 
                 val simpleName = functionDeclaration.simpleName.asString()
+
+                // A symbol can come from a classpath entry (a library that ships @Screen
+                // functions). There is no source file to read defaults from in that case, so the
+                // processor must report it instead of failing with an NPE.
+                val containingFile = functionDeclaration.containingFile
+                if (containingFile == null) {
+                    logger.error(
+                        "@Screen function '$simpleName' is not declared in this module's sources. " +
+                                "Screens must live in the module that applies the KSP processor.",
+                        functionDeclaration
+                    )
+                    return@mapNotNull null
+                }
+
                 val screenAnnotation = functionDeclaration.annotations.firstOrNull {
                     it.shortName.asString() == Screen::class.simpleName
                 }
@@ -56,7 +70,7 @@ class NavDataScanner(private val logger: KSPLogger) {
                         funParams = functionDeclaration.parameters,
                         route = "",
                         start = start,
-                        containingFile = functionDeclaration.containingFile!!
+                        containingFile = containingFile
                     )
                 }
 
@@ -87,7 +101,7 @@ class NavDataScanner(private val logger: KSPLogger) {
                     funParams = functionDeclaration.parameters,
                     route = route,
                     start = start,
-                    containingFile = functionDeclaration.containingFile!!
+                    containingFile = containingFile
                 )
             }
 

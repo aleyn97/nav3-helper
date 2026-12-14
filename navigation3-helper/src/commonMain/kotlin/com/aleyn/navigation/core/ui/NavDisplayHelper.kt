@@ -48,9 +48,9 @@ fun NavDisplayHelper(
     contentAlignment: Alignment = Alignment.TopStart,
     entryDecorators: List<NavEntryDecorator<NavScreen>> = listOf(
         rememberSaveableStateHolderNavEntryDecorator(),
-        rememberViewModelStoreNavEntryDecorator()
+        rememberViewModelStoreNavEntryDecorator(),
     ),
-    sceneStrategy: SceneStrategy<NavScreen> = SinglePaneSceneStrategy(),
+    sceneStrategies: List<SceneStrategy<NavScreen>> = listOf(SinglePaneSceneStrategy()),
     sizeTransform: SizeTransform? = null,
     transitionSpec: AnimatedContentTransitionScope<Scene<NavScreen>>.() -> ContentTransform =
         defaultTransitionSpec(),
@@ -76,7 +76,7 @@ fun NavDisplayHelper(
             entryDecorators = entryDecorators,
             modifier = modifier,
             contentAlignment = contentAlignment,
-            sceneStrategy = sceneStrategy,
+            sceneStrategies = sceneStrategies,
             sizeTransform = sizeTransform,
             transitionSpec = transitionSpec,
             popTransitionSpec = popTransitionSpec,
@@ -95,9 +95,9 @@ fun NavDisplayHelper(
     contentAlignment: Alignment = Alignment.TopStart,
     entryDecorators: List<NavEntryDecorator<NavScreen>> = listOf(
         rememberSaveableStateHolderNavEntryDecorator(),
-        rememberViewModelStoreNavEntryDecorator()
+        rememberViewModelStoreNavEntryDecorator(),
     ),
-    sceneStrategy: SceneStrategy<NavScreen> = SinglePaneSceneStrategy(),
+    sceneStrategies: List<SceneStrategy<NavScreen>> = listOf(SinglePaneSceneStrategy()),
     sizeTransform: SizeTransform? = null,
     transitionSpec: AnimatedContentTransitionScope<Scene<NavScreen>>.() -> ContentTransform =
         defaultTransitionSpec(),
@@ -114,7 +114,7 @@ fun NavDisplayHelper(
         navRegistrySet
     )
 
-    val entryProvider = remember {
+    val entryProvider = remember(navRegistrySet) {
         getEntryProvider(navRegistrySet)
     }
 
@@ -124,7 +124,7 @@ fun NavDisplayHelper(
         modifier = modifier,
         contentAlignment = contentAlignment,
         entryDecorators = entryDecorators,
-        sceneStrategy = sceneStrategy,
+        sceneStrategies = sceneStrategies,
         sizeTransform = sizeTransform,
         transitionSpec = transitionSpec,
         popTransitionSpec = popTransitionSpec,

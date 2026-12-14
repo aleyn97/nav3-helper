@@ -5,6 +5,9 @@ import com.aleyn.navigation.core.route.NavScreen
 import com.aleyn.navigation.core.navigator.NavBackStackState
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFalse
+import kotlin.test.assertNull
+import kotlin.test.assertTrue
 
 class NavigatorStateTest {
 
@@ -106,8 +109,128 @@ class NavigatorStateTest {
 
         assertEquals(detail, navigator.current)
         assertEquals(TestRoot, navigator.previous)
-        assertEquals(true, detail in navigator)
+        assertTrue(detail in navigator)
         assertEquals(1, navigator.indexOf(detail))
+    }
+
+    @Test
+    fun can_go_back_is_false_until_something_is_pushed() {
+        val navigator = navigatorState()
+        assertFalse(navigator.canGoBack)
+
+        navigator.navigate(TestDetail("detail"))
+
+        assertTrue(navigator.canGoBack)
+    }
+
+    @Test
+    fun go_back_to_duplicated_destination_uses_the_latest_entry() {
+        val navigator = navigatorState()
+        val duplicated = TestDetail("duplicated")
+        val other = TestDetail("other")
+
+        navigator.navigate(duplicated)
+        navigator.navigate(other)
+        navigator.navigate(duplicated)
+        navigator.navigate(TestDetail("top"))
+        navigator.goBack(duplicated)
+
+        assertEquals(listOf(TestRoot, duplicated, other, duplicated), navigator.screens)
+    }
+
+    @Test
+    fun remove_deletes_the_latest_matching_entry() {
+        val navigator = navigatorState()
+        val duplicated = TestDetail("duplicated")
+        val other = TestDetail("other")
+
+        navigator.navigate(duplicated)
+        navigator.navigate(other)
+        navigator.navigate(duplicated)
+        navigator.remove(duplicated)
+
+        assertEquals(listOf(TestRoot, duplicated, other), navigator.screens)
+    }
+
+    @Test
+    fun remove_never_deletes_the_start_destination() {
+        val navigator = navigatorState()
+        navigator.navigate(TestDetail("detail"))
+
+        navigator.remove(TestRoot)
+
+        assertEquals(listOf(TestRoot, TestDetail("detail")), navigator.screens)
+    }
+
+    @Test
+    fun result_is_consumed_once() {
+        val navigator = navigatorState()
+        navigator.setResult("key", "value")
+
+        assertEquals("value", navigator.consumeResult("key"))
+        assertFalse(navigator.hasResult("key"))
+    }
+
+    @Test
+    fun multiple_results_for_same_key_are_consumed_in_order() {
+        val navigator = navigatorState()
+        navigator.setResult("key", "first")
+        navigator.setResult("key", "second")
+
+        assertEquals(2, navigator.pendingResultCount("key"))
+        assertEquals("first", navigator.peekResult("key"))
+        assertEquals("first", navigator.consumeResult("key"))
+        assertEquals(1, navigator.pendingResultCount("key"))
+        assertEquals("second", navigator.consumeResult("key"))
+        assertFalse(navigator.hasResult("key"))
+        assertEquals(0, navigator.pendingResultCount("key"))
+    }
+
+    @Test
+    fun result_survives_the_pop_it_was_created_for() {
+        val navigator = navigatorState()
+        navigator.navigate(TestDetail("detail"))
+        navigator.setResult("key", "value")
+
+        navigator.goBack()
+
+        assertEquals("value", navigator.consumeResult("key"))
+    }
+
+    @Test
+    fun result_is_dropped_when_its_target_page_leaves_the_stack() {
+        val navigator = navigatorState()
+        val target = TestDetail("target")
+        navigator.navigate(target)
+        navigator.navigate(TestDetail("child"))
+        navigator.setResult("key", "value")
+
+        navigator.remove(target)
+
+        assertFalse(navigator.hasResult("key"))
+        assertNull(navigator.consumeResult("key"))
+    }
+
+    @Test
+    fun reset_to_start_drops_results_owned_by_removed_pages() {
+        val navigator = navigatorState()
+        navigator.navigate(TestDetail("target"))
+        navigator.navigate(TestDetail("child"))
+        navigator.setResult("key", "value")
+
+        navigator.resetToStart()
+
+        assertFalse(navigator.hasResult("key"))
+    }
+
+    @Test
+    fun null_result_is_removed_when_consumed() {
+        val navigator = navigatorState()
+        navigator.setResult("key", null)
+
+        assertTrue(navigator.hasResult("key"))
+        assertNull(navigator.consumeResult("key"))
+        assertFalse(navigator.hasResult("key"))
     }
 }
 
@@ -117,4 +240,4 @@ private data object TestRoot : NavScreen
 @kotlinx.serialization.Serializable
 private data class TestDetail(val value: String) : NavScreen
 
-private fun navigatorState() = NavBackStackState(TestRoot, NavBackStack<NavScreen>(TestRoot))
+private fun navigatorState() = NavBackStackState(TestRoot, NavBackStack(TestRoot))

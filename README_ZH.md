@@ -152,6 +152,9 @@ fun UserDetailScreen(id: Long) { /* ... */ }
 NavCenter.navigate("app://user/detail?id=123")
 ```
 
+只有 URL 导航会入队。`NavCenter.navigate(screen)` 和 `NavCenter.replace(screen)` 必须已有 host，
+否则返回 `false`。
+
 ### 3. `@Serializable` 路由参数
 
 ```kotlin
@@ -276,6 +279,8 @@ URL query 恢复更适合轻量公开参数。
 
 - `String`
 - primitive 类型
+- `enum` 类型
+- `List` / `Set`（按 JSON 编码，和 `@Serializable` 参数一样）
 - `@Serializable` 对象类型
 - nullable 参数
 - 带默认值的参数
@@ -285,6 +290,7 @@ serialization 插件。
 
 不建议通过 URL 传递：
 
+- 数组（构建期会直接报错，请改用 `List` 或 JSON 字符串）
 - 复杂对象
 - 大体积 payload
 - 私有或敏感业务状态
@@ -293,6 +299,7 @@ serialization 插件。
 
 - 缺少必填 query 参数时，route resolve 会失败
 - primitive 解析失败时，route resolve 也会失败
+- enum 值非法时，route resolve 也会失败
 - `@Serializable` JSON 解析失败时，route resolve 也会失败
 - nullable 参数和带默认值参数会自然兜底
 - 如果某个值不应该来自 route，建议在 screen 内部自行加载
@@ -351,10 +358,18 @@ backStack.goBack()
 - `consumeResult(...)`
 - `consumeResultEffect(...)`
 - `hasResult(...)`
+- `pendingResultCount(...)`
 - `clearResult(...)`
 
 如果这个结果只希望在页面重新活跃时处理一次，优先用
 `consumeResultEffect(...)` 或 `consumeResult(...)`，不要直接长期用 `peekResult(...)`。
+
+同一个 key 多次调用 `setResult(...)` 不会覆盖，而是按调用顺序排队；每次
+`consumeResult(...)` 只取最早的一个。`consumeResultEffect(...)` 每次消费一个，队列非空时会
+继续处理。可以用 `pendingResultCount(...)` 查看剩余数量。
+
+result store 只存在内存中，进程被回收后不会恢复；目标页面离开返回栈后，未被消费的结果会被
+清理，不会因为流程被放弃而一直持有对象。
 
 ## Registry 规则
 
@@ -363,6 +378,25 @@ backStack.goBack()
 - 重复 route key 会在注册阶段直接失败
 - `NavDisplayHelper(...)` 是可选便利层，也可以直接使用 `NavDisplay`
 - 可以通过 `NavCenter.debugSnapshot()` 查看当前注册信息、拦截器数量和 host 状态
+
+## 冷启动与多宿主
+
+`NavCenter.navigate(url)` 不要求 host 已经存在。host 或 registries 还没准备好时（例如在
+`Application.onCreate` 里处理 deeplink），导航会先入队，等两者都就绪后自动派发：
+
+```kotlin
+// 在任何 NavDisplay 组合之前调用也可以
+NavCenter.navigate("app://user/detail?id=123")
+```
+
+只有 URL 导航会入队。`NavCenter.navigate(screen)` 和 `NavCenter.replace(screen)` 必须已有 host，
+否则返回 `false`。
+
+host 是栈式管理的：嵌套的 `NavDisplay`（dialog、bottom sheet、双栏、桌面多窗口）在显示期间
+成为当前 host，销毁后自动回退到上一个 host。队列中的导航总是派发给当前 host。
+
+可以用 `NavCenter.clearPendingNavigation()` 丢弃排队中的导航，用
+`NavCenter.debugSnapshot()` 在日志里查看当前全局状态。
 
 ## 最小接入流程
 

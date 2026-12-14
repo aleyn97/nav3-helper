@@ -150,6 +150,9 @@ Navigate from any module through `NavCenter`:
 NavCenter.navigate("app://user/detail?id=123")
 ```
 
+Only URL navigation is queued. `NavCenter.navigate(screen)` and `NavCenter.replace(screen)`
+require an attached host and return `false` otherwise.
+
 ### 3. `@Serializable` route parameter
 
 ```kotlin
@@ -277,6 +280,8 @@ Supported:
 
 - `String`
 - primitive types
+- `enum` types
+- `List` / `Set` of supported values (JSON encoded, like `@Serializable` parameters)
 - `@Serializable` object types
 - nullable values
 - default values
@@ -286,6 +291,7 @@ serialization plugin.
 
 Not recommended for URL transport:
 
+- arrays (rejected at build time; use `List` or a JSON-encoded `String`)
 - complex objects
 - large payloads
 - private or sensitive business state
@@ -294,6 +300,7 @@ Runtime behavior:
 
 - Missing required query parameters make route resolution fail.
 - Invalid primitive parsing also makes route resolution fail.
+- Unknown enum values also make route resolution fail.
 - Invalid `@Serializable` JSON payloads also make route resolution fail.
 - Nullable parameters and parameters with default values fall back naturally.
 - If a value should not come from the route, prefer loading it from inside the screen.
@@ -353,10 +360,19 @@ Available APIs:
 - `consumeResult(...)`
 - `consumeResultEffect(...)`
 - `hasResult(...)`
+- `pendingResultCount(...)`
 - `clearResult(...)`
 
 If the result should only be handled once when the page becomes active again, prefer
 `consumeResultEffect(...)` or `consumeResult(...)` over `peekResult(...)`.
+
+Calling `setResult(...)` several times with the same key does not overwrite: the values are
+queued and consumed in insertion order, one per `consumeResult(...)` call.
+`consumeResultEffect(...)` consumes one value per emission and keeps draining while the queue is
+non-empty. `pendingResultCount(...)` exposes the remaining count.
+
+The result store is in-memory only: pending results are not restored after process death. Results
+whose target page leaves the back stack are dropped, so an abandoned flow cannot keep them alive.
 
 ## Registry Rules
 
@@ -364,6 +380,27 @@ If the result should only be handled once when the page becomes active again, pr
 - Register them once during app startup with `NavCenter.setRegistries(...)`.
 - Duplicate route keys fail fast during registration.
 - `NavDisplayHelper(...)` is optional; users may directly use `NavDisplay`.
+
+## Cold Start and Multiple Hosts
+
+`NavCenter.navigate(url)` does not require a host to exist yet. When the host or the registries are
+not ready (for example a deep link handled in `Application.onCreate`), the navigation is queued and
+dispatched as soon as both are available:
+
+```kotlin
+// Works before any NavDisplay is composed.
+NavCenter.navigate("app://user/detail?id=123")
+```
+
+Only URL navigation is queued. `NavCenter.navigate(screen)` and `NavCenter.replace(screen)`
+require an attached host and return `false` otherwise.
+
+Hosts are stacked. A nested `NavDisplay` (dialog, bottom sheet, secondary pane, desktop window)
+becomes the active host while it is composed, and detaching it restores the previous host. Queued
+navigation is always dispatched to the active host.
+
+Use `NavCenter.clearPendingNavigation()` to drop queued navigation, and `NavCenter.debugSnapshot()`
+to inspect the current global state in logs.
 
 ## Minimal Flow
 

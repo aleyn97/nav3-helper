@@ -1,9 +1,6 @@
 package com.aleyn.navigation.core.route
 
-import kotlinx.serialization.decodeFromString
-import kotlinx.serialization.encodeToString
 import kotlinx.serialization.json.Json
-import kotlin.io.encoding.Base64
 
 /**
  *  @author : Aleyn
@@ -106,7 +103,7 @@ private fun parseRoute(route: String): ParsedRoute {
     val pathSegments = rawPath
         .split('/')
         .filter { it.isNotEmpty() }
-        .map(::decodeComponent)
+        .map { decodeComponent(it, plusAsSpace = false, decodeSlash = false) }
 
     return ParsedRoute(
         scheme = scheme,
@@ -141,15 +138,19 @@ private fun parseQueryParameters(query: String): Map<String, String?> {
                 val rawKey = if (equalsIndex >= 0) entry.substring(0, equalsIndex) else entry
                 val rawValue = if (equalsIndex >= 0) entry.substring(equalsIndex + 1) else null
                 put(
-                    decodeComponent(rawKey),
-                    rawValue?.let(::decodeComponent)
+                    decodeComponent(rawKey, plusAsSpace = true, decodeSlash = true),
+                    rawValue?.let { decodeComponent(it, plusAsSpace = true, decodeSlash = true) }
                 )
             }
     }
 }
 
-private fun decodeComponent(value: String): String {
-    if ('%' !in value && '+' !in value) return value
+private fun decodeComponent(
+    value: String,
+    plusAsSpace: Boolean,
+    decodeSlash: Boolean
+): String {
+    if ('%' !in value && (!plusAsSpace || '+' !in value)) return value
 
     val out = StringBuilder(value.length)
     val bytes = mutableListOf<Byte>()
@@ -164,15 +165,28 @@ private fun decodeComponent(value: String): String {
     while (index < value.length) {
         when (val ch = value[index]) {
             '%' -> {
-                if (index + 2 >= value.length) return value
-                val code = value.substring(index + 1, index + 3).toIntOrNull(16) ?: return value
+                val code = value.substringOrNull(index + 1, index + 3)?.toIntOrNull(16)
+                if (code == null) {
+                    // Invalid escape: keep the percent sign as a literal and keep decoding.
+                    flushBytes()
+                    out.append(ch)
+                    index++
+                    continue
+                }
+                if (!decodeSlash && (code == '/'.code || code == '\\'.code)) {
+                    // Keep %2F encoded: decoding it would make `a%2Fb` and `a/b` share a route key.
+                    flushBytes()
+                    out.append(value, index, index + 3)
+                    index += 3
+                    continue
+                }
                 bytes += code.toByte()
                 index += 3
             }
 
             '+' -> {
                 flushBytes()
-                out.append(' ')
+                out.append(if (plusAsSpace) ' ' else '+')
                 index++
             }
 
@@ -186,6 +200,9 @@ private fun decodeComponent(value: String): String {
     flushBytes()
     return out.toString()
 }
+
+private fun String.substringOrNull(start: Int, end: Int): String? =
+    if (start >= 0 && start < end && end <= length) substring(start, end) else null
 
 private fun Char.isRouteQueryUnreserved(): Boolean {
     return this in 'a'..'z'

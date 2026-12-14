@@ -13,7 +13,7 @@ plugins {
 kotlin {
     android {
         namespace = "com.navigation.child_second"
-        compileSdk = 36
+        compileSdk = 37
         androidResources { enable = true }
     }
 
@@ -28,7 +28,6 @@ kotlin {
     }
 
     listOf(
-        iosX64(),
         iosArm64(),
         iosSimulatorArm64()
     ).forEach {
@@ -74,7 +73,6 @@ dependencies {
     val project = project(":nav3-ksp-compiler")
     add("kspCommonMainMetadata", project)
     add("kspAndroid", project)
-    add("kspIosX64", project)
     add("kspIosArm64", project)
     add("kspIosSimulatorArm64", project)
 }
